@@ -47,3 +47,22 @@ const height = copied.readUInt32BE(20);
 if (width !== 1024 || height !== 1024) {
   throw new Error(`entry.png has wrong dimensions: got ${width}x${height}, expected 1024x1024`);
 }
+
+// Check 4 — the entry has to fit the competition's 1 MiB cap (1,048,576
+// bytes). Even a byte-identical copy of the right picture could exceed the
+// limit if the source ever changed, so the run must refuse a file that is
+// too big instead of handing the grader something it will reject.
+const oneMiB = 1_048_576;
+if (copiedBytes > oneMiB) {
+  throw new Error(`entry.png exceeds the 1 MiB limit: ${copiedBytes} bytes`);
+}
+
+// Check 5 — the chunk after the signature has to be the IHDR chunk. In a
+// PNG the four bytes at offset 12 name the first chunk, and a valid file
+// always starts with "IHDR" there. The magic bytes alone could belong to
+// a truncated or hand-crafted file; the IHDR name proves the header
+// structure is real.
+const firstChunkType = copied.subarray(12, 16).toString('ascii');
+if (firstChunkType !== 'IHDR') {
+  throw new Error(`entry.png is not a valid PNG: first chunk is "${firstChunkType}", expected "IHDR"`);
+}
